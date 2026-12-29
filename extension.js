@@ -244,7 +244,6 @@ function getViewHtml() {
   <div class="search">
     <input id="search" type="search" placeholder="Search snippets" aria-label="Search snippets">
   </div>
-  <button id="refresh" class="primary">Refresh</button>
   <p id="message" role="status"></p>
   <button id="action" class="primary" hidden></button>
   <ul id="list"></ul>
@@ -313,9 +312,6 @@ function getViewHtml() {
 
     filter.addEventListener("change", onControlChange);
     search.addEventListener("input", onControlChange);
-    document.getElementById("refresh").addEventListener("click", () => {
-      vscode.postMessage({ command: "refresh" });
-    });
     action.addEventListener("click", () => {
       vscode.postMessage({ command: state.action });
     });
@@ -582,7 +578,7 @@ function activate(context) {
       const refreshing = refresh(false);
       await updateView();
       await refreshing;
-    } else if (message.command === "refresh" || message.command === "signIn") {
+    } else if (message.command === "signIn") {
       await refresh(true);
     } else if (message.command === "insert") {
       await insertFromView(message.name);
@@ -797,6 +793,12 @@ function activate(context) {
     vscode.workspace.onDidOpenTextDocument(() => void updateView()),
     vscode.commands.registerCommand("RepoSnippets.browse", () =>
       reportErrors(browse)
+    ),
+    vscode.commands.registerCommand("RepoSnippets.openSettings", () =>
+      vscode.commands.executeCommand(
+        "workbench.action.openSettings",
+        `@ext:${context.extension.id}`
+      )
     ),
     vscode.commands.registerCommand("RepoSnippets.refresh", async () => {
       await refresh(true);

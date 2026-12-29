@@ -57,10 +57,28 @@
             },
             {
                 "command": "RepoSnippets.refresh",
-                "title": "Repo Snippets: Refresh from GitHub"
+                "title": "Repo Snippets: Refresh from GitHub",
+                "icon": "$(refresh)"
+            },
+            {
+                "command": "RepoSnippets.openSettings",
+                "title": "Repo Snippets: Open Settings",
+                "icon": "$(gear)"
             }
         ],
         "menus": {
+            "view/title": [
+                {
+                    "command": "RepoSnippets.refresh",
+                    "when": "view == RepoSnippets.snippetsView",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "RepoSnippets.openSettings",
+                    "when": "view == RepoSnippets.snippetsView",
+                    "group": "navigation@2"
+                }
+            ],
             "editor/context": [
                 {
                     "command": "RepoSnippets.browse",

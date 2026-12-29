@@ -10,6 +10,9 @@ Browse and insert shared repository snippets within VS Code
 4. Click **Sign in to GitHub** in the panel.
 5. Choose a language filter, search if needed, then click a snippet to insert it.
 
+Use the **Refresh** icon at the top of the sidebar to update the snippets, or
+the **gear** icon beside it to open the extension's settings.
+
 You can also press Ctrl + Alt + S, or right-click in the editor, to use a pop-up picker instead.
 
 Snippets refresh from main on startup, every five minutes,
