@@ -1,0 +1,114 @@
+{
+    "name": "Repo-snippets",
+    "displayName": "Repo-Snippets",
+    "description": "Browse and insert snippets from a GitHub repository.",
+    "version": "1.0.0",
+    "license": "MIT",
+    "publisher": "Slankydudl",
+    "private": true,
+    "engines": {
+        "vscode": "^1.85.0"
+    },
+    "categories": [
+        "Snippets"
+    ],
+    "main": "./extension.js",
+    "activationEvents": [
+        "onStartupFinished",
+        "onCommand:RepoSnippets.browse",
+        "onCommand:RepoSnippets.refresh",
+        "onView:RepoSnippets.snippetsView"
+    ],
+    "repository": {
+        "type": "git",
+        "url": ""
+    },
+    "scripts": {
+        "check": "node --check extension.js",
+        "package": "vsce package --out Repo-Snippets.vsix"
+    },
+    "dependencies": {
+        "jsonc-parser": "^3.3.1"
+    },
+    "devDependencies": {
+        "@vscode/vsce": "^3.0.0"
+    },
+    "contributes": {
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "repoSnippets",
+                    "title": "Repo Snippets",
+                    "icon": "images/activity-bar.svg"
+                }
+            ]
+        },
+        "views": {
+            "repoSnippets": [
+                {
+                    "id": "RepoSnippets.snippetsView",
+                    "name": "Snippets",
+                    "type": "webview"
+                }
+            ]
+        },
+        "commands": [
+            {
+                "command": "RepoSnippets.browse",
+                "title": "Repo Snippets: Browse and Insert"
+            },
+            {
+                "command": "RepoSnippets.refresh",
+                "title": "Repo Snippets: Refresh from GitHub"
+            }
+        ],
+        "menus": {
+            "editor/context": [
+                {
+                    "command": "RepoSnippets.browse",
+                    "group": "navigation"
+                }
+            ]
+        },
+        "keybindings": [
+            {
+                "command": "RepoSnippets.browse",
+                "key": "ctrl+alt+s",
+                "mac": "cmd+alt+s",
+                "when": "editorTextFocus"
+            }
+        ],
+        "configuration": {
+            "title": "Repo Snippets",
+            "properties": {
+                "RepoSnippets.refreshRate": {
+                    "type": "integer",
+                        "default": 60,
+                        "minimum": 10,
+                        "maximum": 1440,
+                    "description": "Rate at which to auto refresh snippets (in minutes)."
+                },
+                "RepoSnippets.githubOwner": {
+                    "type": "string",
+                    "default": "",
+                    "description": "GitHub owner or account that owns the repository."
+                },
+                "RepoSnippets.githubRepository": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Name of the GitHub repository containing the snippets"
+                },
+                "RepoSnippets.githubBranch": {
+                    "type": "string",
+                    "default": "main",
+                    "description": "Branch, tag, or commit to index."
+                },
+                "RepoSnippets.githubPath": {
+                    "type": "string",
+                    "default": ".vscode/",
+                    "description": "Repository subfolder to look for snippets.code-snippets, defaults to .vscode/"
+                }
+            }
+        }
+    }
+}

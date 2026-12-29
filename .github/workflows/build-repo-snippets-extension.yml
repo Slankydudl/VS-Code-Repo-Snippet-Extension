@@ -1,0 +1,103 @@
+name: Build Repo Snippets Extension
+
+on:
+  # Allow the workflow to be run manually from the Actions tab
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+    paths:
+      - "extension.js"
+      - "package.json"
+
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+    paths:
+      - "extension.js"
+      - "package.json"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build VSIX package
+    if: |
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build extension
+        run: npm run compile --if-present
+
+      - name: Package extension
+        run: npx @vscode/vsce package --out Repo-Snippets.vsix
+
+      - name: Get version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            "Repo-Snippets.vsix" \
+            --target main \
+            --title "Repo Snippets ${{ steps.version.outputs.tag }}" \
+            --notes "
+          ### Summary
+          This extension connects to a GitHub repo and automatically fetches snippets as they are updated.
+
+          ### Features
+          - Automatically keeps snippets up to date with the repo without overwriting your own user snippet files.
+          - Allows you to search repo snippets in the Repo Snippets Activity Bar panel, or with Ctrl + Alt + S.
+          - Is language aware and will not suggest snippets for the wrong language.
+
+          ### Install Instructions
+          1. Download Repo-Snippets.vsix.
+          2. Open VS Code.
+          3. Open your extensions or press Ctrl + Shift + X.
+          4. Click on the three dots at the top of the Extensions panel.
+          5. Click **Install from VSIX...**
+          6. Select the Repo-Snippets.vsix file in your Downloads folder.
+          7. Repo Snippets will appear in your Activity Bar. Click it and sign in to GitHub.
+          8. Your snippets will stay up to date with the code repo :)
+          "
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Upload VSIX as workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Repo-Snippets-${{ steps.version.outputs.version }}
+          path: Repo-Snippets.vsix
+          if-no-files-found: error
+          retention-days: 30
