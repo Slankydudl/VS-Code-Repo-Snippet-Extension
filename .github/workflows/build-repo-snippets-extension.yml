@@ -8,28 +8,49 @@ on:
     branches:
       - main
     paths:
-      - "extension.js"
       - "package.json"
-
-  pull_request:
-    branches:
-      - main
-    types:
-      - closed
-    paths:
-      - "extension.js"
-      - "package.json"
+      - ".github/workflows/build-repo-snippets-extension.yml"
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
+  check:
+    name: Check whether a build is needed
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect version or workflow change
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+          WORKFLOW: .github/workflows/build-repo-snippets-extension.yml
+        run: |
+          build=false
+          # Manual runs, and pushes with no usable previous commit, always build
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            build=true
+          else
+            old=$(git show "$BEFORE:package.json" | jq -r .version)
+            new=$(jq -r .version package.json)
+            if [ "$old" != "$new" ] || ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "$WORKFLOW"; then
+              build=true
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   build:
-    name: Build VSIX package
-    if: |
-      github.event_name == 'push' ||
-      (github.event_name == 'pull_request' &&
-      github.event.pull_request.merged == true)
+    name: Build and publish VSIX package
+    needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
 
     defaults:
@@ -65,6 +86,9 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Publish extension to VS Code Marketplace
+        run: npx @vscode/vsce publish --packagePath Repo-Snippets.vsix --oidc --skip-duplicate
 
       - name: Create GitHub Release
         run: |

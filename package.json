@@ -1,10 +1,12 @@
 {
     "name": "Repo-snippets",
-    "displayName": "Repo-Snippets",
-    "description": "Browse and insert snippets from a GitHub repository.",
-    "version": "1.0.0",
+    "displayName": "GitHub Repo Snippets",
+    "description": "Autocomplete, Browse and insert snippets from a GitHub repository.",
+    "repository": {"type": "git", "url": "https://github.com/Slankydudl/VS-Code-Repo-Snippet-Extension"},
+    "version": "1.0.1",
     "license": "MIT",
     "publisher": "Slankydudl",
+    "icon": "images/icon.png",
     "private": true,
     "engines": {
         "vscode": "^1.85.0"
@@ -19,10 +21,6 @@
         "onCommand:RepoSnippets.refresh",
         "onView:RepoSnippets.snippetsView"
     ],
-    "repository": {
-        "type": "git",
-        "url": ""
-    },
     "scripts": {
         "check": "node --check extension.js",
         "package": "vsce package --out Repo-Snippets.vsix"
