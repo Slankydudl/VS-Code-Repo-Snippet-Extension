@@ -162,40 +162,78 @@ function getViewHtml() {
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
   <style nonce="${nonce}">
-    body { padding: 8px 12px; }
+    body { margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     select, input, button {
       box-sizing: border-box;
-      width: 100%;
       font: inherit;
     }
-    select, input {
-      margin-bottom: 6px;
-      padding: 4px;
+    button { cursor: pointer; border: none; }
+    select:focus-visible, input[type="search"]:focus, button:focus-visible {
+      outline: 1px solid var(--vscode-focusBorder);
+      outline-offset: -1px;
+    }
+    #filter {
+      display: block;
+      width: calc(100% - 24px);
+      height: 24px;
+      margin: 6px 12px 0;
+      padding: 0 2px;
+      color: var(--vscode-input-foreground);
+      background: var(--vscode-input-background);
+      border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+      border-radius: 4px;
+    }
+    .search { padding: 6px 12px 2px; }
+    input[type="search"] {
+      width: 100%;
+      padding: 3px 6px;
       color: var(--vscode-input-foreground);
       background: var(--vscode-input-background);
       border: 1px solid var(--vscode-input-border, transparent);
+      border-radius: 4px;
     }
-    button { cursor: pointer; border: none; padding: 4px 8px; }
+    #message {
+      margin: 6px 12px;
+      color: var(--vscode-descriptionForeground);
+    }
+    #message:empty { display: none; }
     .primary {
+      display: block;
+      width: calc(100% - 24px);
+      margin: 6px 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
       color: var(--vscode-button-foreground);
       background: var(--vscode-button-background);
     }
-    ul { list-style: none; margin: 8px 0; padding: 0; }
+    .primary:hover { background: var(--vscode-button-hoverBackground); }
+    ul { list-style: none; margin: 0; padding: 0; }
+    #list { margin-top: 4px; }
     li button {
+      display: block;
+      width: calc(100% - 24px);
+      margin: 0 12px 6px;
+      padding: 4px 8px;
+      line-height: 22px;
       text-align: left;
       color: var(--vscode-foreground);
       background: transparent;
+      border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+      border-radius: 4px;
     }
     li button:hover { background: var(--vscode-list-hoverBackground); }
-    li span {
+    li button span {
       display: block;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
     .name { font-weight: 600; }
-    .meta, .detail { color: var(--vscode-descriptionForeground); }
+    .meta, .detail {
+      color: var(--vscode-descriptionForeground);
+      line-height: 18px;
+    }
   </style>
 </head>
 <body>
@@ -203,7 +241,9 @@ function getViewHtml() {
     <option value="current">Current file language</option>
     <option value="all">All file language types</option>
   </select>
-  <input id="search" type="search" placeholder="Search snippets" aria-label="Search snippets">
+  <div class="search">
+    <input id="search" type="search" placeholder="Search snippets" aria-label="Search snippets">
+  </div>
   <button id="refresh" class="primary">Refresh</button>
   <p id="message" role="status"></p>
   <button id="action" class="primary" hidden></button>
