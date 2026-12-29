@@ -164,25 +164,60 @@ function getViewHtml() {
   <style nonce="${nonce}">
     body { margin: 0; padding: 0; }
     [hidden] { display: none !important; }
-    select, input, button {
+    input, button {
       box-sizing: border-box;
       font: inherit;
     }
     button { cursor: pointer; border: none; }
-    select:focus-visible, input[type="search"]:focus, button:focus-visible {
+    input[type="search"]:focus, button:focus-visible, summary:focus-visible {
       outline: 1px solid var(--vscode-focusBorder);
       outline-offset: -1px;
     }
+    summary {
+      display: flex;
+      align-items: center;
+      height: 22px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    summary::before {
+      content: "";
+      flex: none;
+      width: 5px;
+      height: 5px;
+      margin: 0 6px 0 3px;
+      border: solid currentColor;
+      border-width: 1px 1px 0 0;
+      transform: rotate(45deg);
+    }
+    details[open] > summary::before { transform: rotate(135deg); }
     #filter {
-      display: block;
-      width: calc(100% - 24px);
-      height: 24px;
       margin: 6px 12px 0;
-      padding: 0 2px;
       color: var(--vscode-input-foreground);
       background: var(--vscode-input-background);
       border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
       border-radius: 4px;
+    }
+    #filter > summary { padding: 0 6px; height: 24px; }
+    #filter[open] > summary {
+      border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+    }
+    summary span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #filter label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 22px;
+      padding: 0 8px;
+      cursor: pointer;
+    }
+    #filter label:hover { background: var(--vscode-list-hoverBackground); }
+    #filter input {
+      margin: 0;
+      accent-color: var(--vscode-button-background);
     }
     .search { padding: 6px 12px 2px; }
     input[type="search"] {
@@ -237,10 +272,11 @@ function getViewHtml() {
   </style>
 </head>
 <body>
-  <select id="filter" aria-label="Language filter">
-    <option value="current">Current file language</option>
-    <option value="all">All file language types</option>
-  </select>
+  <details id="filter">
+    <summary><span id="filterSummary">Current file language</span></summary>
+    <label><input id="currentFilter" type="radio" name="filter"><span id="currentLabel">Current file language</span></label>
+    <label><input id="allFilter" type="radio" name="filter">All file language types</label>
+  </details>
   <div class="search">
     <input id="search" type="search" placeholder="Search snippets" aria-label="Search snippets">
   </div>
@@ -250,6 +286,10 @@ function getViewHtml() {
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const filter = document.getElementById("filter");
+    const filterSummary = document.getElementById("filterSummary");
+    const currentFilter = document.getElementById("currentFilter");
+    const currentLabel = document.getElementById("currentLabel");
+    const allFilter = document.getElementById("allFilter");
     const search = document.getElementById("search");
     const message = document.getElementById("message");
     const action = document.getElementById("action");
@@ -257,7 +297,7 @@ function getViewHtml() {
     let state = { message: "Loading snippets…", snippets: [] };
 
     const saved = vscode.getState() || {};
-    filter.value = saved.filter || "current";
+    (saved.filter === "all" ? allFilter : currentFilter).checked = true;
     search.value = saved.search || "";
 
     function toItem(snippet) {
@@ -285,12 +325,15 @@ function getViewHtml() {
     }
 
     function render() {
-      filter.options[0].textContent =
+      currentLabel.textContent =
         "Current file language: " + (state.language || "no file open");
+      filterSummary.textContent = allFilter.checked
+        ? "All file language types"
+        : currentLabel.textContent;
 
       const query = search.value.trim().toLowerCase();
       const visible = state.snippets.filter((snippet) =>
-        (filter.value === "all" || snippet.matchesCurrent) &&
+        (allFilter.checked || snippet.matchesCurrent) &&
         [snippet.name, snippet.meta, snippet.detail]
           .join(" ")
           .toLowerCase()
@@ -306,7 +349,10 @@ function getViewHtml() {
     }
 
     function onControlChange() {
-      vscode.setState({ filter: filter.value, search: search.value });
+      vscode.setState({
+        filter: allFilter.checked ? "all" : "current",
+        search: search.value
+      });
       render();
     }
 
