@@ -154,7 +154,7 @@ function snippetScopes(snippet) {
 }
 
 // Snippet content is untrusted: the webview script only renders it with textContent.
-function getViewHtml() {
+function getViewHtml(cspSource, codiconsUri) {
   const nonce = randomBytes(16).toString("base64");
 
   return `<!DOCTYPE html>
@@ -162,7 +162,8 @@ function getViewHtml() {
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+    content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; font-src ${cspSource}; script-src 'nonce-${nonce}';">
+  <link rel="stylesheet" href="${codiconsUri}">
   <style nonce="${nonce}">
     body { margin: 0; padding: 0; }
     [hidden] { display: none !important; }
@@ -178,21 +179,13 @@ function getViewHtml() {
     summary {
       display: flex;
       align-items: center;
+      gap: 6px;
       height: 22px;
       cursor: pointer;
       white-space: nowrap;
     }
-    summary::before {
-      content: "";
-      flex: none;
-      width: 5px;
-      height: 5px;
-      margin: 0 6px 0 3px;
-      border: solid currentColor;
-      border-width: 1px 1px 0 0;
-      transform: rotate(45deg);
-    }
-    details[open] > summary::before { transform: rotate(135deg); }
+    .codicon { flex: none; }
+    details[open] > summary > .codicon-chevron-right { transform: rotate(90deg); }
     #filter {
       margin: 6px 12px 0;
       color: var(--vscode-input-foreground);
@@ -200,7 +193,7 @@ function getViewHtml() {
       border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
       border-radius: 4px;
     }
-    #filter > summary { padding: 0 6px; height: 24px; }
+    #filter > summary { padding: 0 4px; height: 24px; }
     #filter[open] > summary {
       border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
     }
@@ -228,7 +221,12 @@ function getViewHtml() {
       color: var(--vscode-textLink-foreground);
       background: transparent;
     }
-    .search { padding: 6px 12px 2px; }
+    /* The margin keeps the divider clear of the sides. */
+    .search {
+      margin: 0 12px;
+      padding: 6px 0 8px;
+      border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, 0.35));
+    }
     input[type="search"] {
       width: 100%;
       padding: 3px 6px;
@@ -253,7 +251,7 @@ function getViewHtml() {
     }
     .primary:hover { background: var(--vscode-button-hoverBackground); }
     ul { list-style: none; margin: 0; padding: 0; }
-    #list { margin-top: 4px; }
+    #list { margin-top: 8px; }
     li button {
       display: block;
       width: calc(100% - 24px);
@@ -273,16 +271,28 @@ function getViewHtml() {
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+    .title { display: flex; align-items: center; gap: 6px; }
+    .icons { display: flex; flex: none; align-items: center; gap: 3px; }
+    .more { color: var(--vscode-descriptionForeground); }
     .name { font-weight: 600; }
     .meta, .detail {
       color: var(--vscode-descriptionForeground);
       line-height: 18px;
     }
+    .blue { color: var(--vscode-charts-blue); }
+    .green { color: var(--vscode-charts-green); }
+    .orange { color: var(--vscode-charts-orange); }
+    .purple { color: var(--vscode-charts-purple); }
+    .red { color: var(--vscode-charts-red); }
+    .yellow { color: var(--vscode-charts-yellow); }
   </style>
 </head>
 <body>
   <details id="filter">
-    <summary><span id="filterSummary">Current file language</span></summary>
+    <summary>
+      <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+      <span id="filterSummary">Current file language</span>
+    </summary>
     <div id="languageOptions"></div>
     <button id="currentLanguage">Current file language</button>
     <button id="clearLanguages">Show all languages</button>
@@ -311,6 +321,56 @@ function getViewHtml() {
     const selected = new Set(saved.languages || []);
     search.value = saved.search || "";
 
+    // The same codicon and colour for each language as the Repo Search tree.
+    const fileIcons = {
+      css: ["symbol-color", "blue"],
+      csv: ["table", "green"],
+      html: ["code", "orange"],
+      ini: ["gear", "purple"],
+      javascript: ["file-code", "yellow"],
+      json: ["json", "yellow"],
+      jsonc: ["json", "yellow"],
+      julia: ["file-code", "purple"],
+      markdown: ["markdown", "blue"],
+      plaintext: ["file", ""],
+      powershell: ["terminal-powershell", "blue"],
+      properties: ["gear", "purple"],
+      python: ["python", "blue"],
+      r: ["graph", "blue"],
+      sas: ["graph", "orange"],
+      scss: ["symbol-color", "purple"],
+      shellscript: ["terminal", "green"],
+      sql: ["database", "red"],
+      toml: ["gear", "purple"],
+      typescript: ["file-code", "blue"],
+      xml: ["code", "orange"],
+      yaml: ["gear", "purple"]
+    };
+
+    function codicon(name, color) {
+      const icon = document.createElement("span");
+      icon.className = "codicon codicon-" + name + " " + color;
+      icon.ariaHidden = "true";
+      return icon;
+    }
+
+    // Icons for the first three languages, then "+"; a globe means unscoped.
+    function snippetIcons(snippet) {
+      if (!snippet.scopes.length) return [codicon("globe", "")];
+
+      // Scopes come from the repository, so ignore inherited names such as "constructor".
+      const icons = snippet.scopes.slice(0, 3).map((language) => codicon(
+        ...(Object.hasOwn(fileIcons, language) ? fileIcons[language] : ["file-code", ""])
+      ));
+      if (snippet.scopes.length > 3) {
+        const more = document.createElement("span");
+        more.className = "more";
+        more.textContent = "+";
+        icons.push(more);
+      }
+      return icons;
+    }
+
     function renderLanguages() {
       const available = [...new Set(state.snippets.flatMap((snippet) => snippet.scopes))].sort();
       languageOptions.replaceChildren(...available.map((language) => {
@@ -333,15 +393,23 @@ function getViewHtml() {
       const button = document.createElement("button");
       button.title = snippet.body;
 
-      for (const [className, text] of [
-        ["name", snippet.name],
-        ["meta", snippet.meta],
-        ["detail", snippet.detail]
+      const icons = document.createElement("span");
+      icons.className = "icons";
+      icons.append(...snippetIcons(snippet));
+      const title = document.createElement("span");
+      title.className = "title";
+      title.append(icons);
+      button.append(title);
+
+      for (const [parent, className, text] of [
+        [title, "name", snippet.name],
+        [button, "meta", snippet.meta],
+        [button, "detail", snippet.detail]
       ]) {
         const line = document.createElement("span");
         line.className = className;
         line.textContent = text;
-        button.append(line);
+        parent.append(line);
       }
 
       button.addEventListener("click", () => {
@@ -698,8 +766,13 @@ function activate(context) {
   const snippetsViewProvider = {
     resolveWebviewView(webviewView) {
       view = webviewView;
+      const codicons = vscode.Uri.joinPath(
+        context.extensionUri,
+        "node_modules", "@vscode", "codicons", "dist"
+      );
       webviewView.webview.options = {
-        enableScripts: true
+        enableScripts: true,
+        localResourceRoots: [codicons]
       };
       webviewView.webview.onDidReceiveMessage(
         (message) => void reportErrors(() => onViewMessage(message))
@@ -707,7 +780,12 @@ function activate(context) {
       webviewView.onDidDispose(() => {
         view = undefined;
       });
-      webviewView.webview.html = getViewHtml();
+      webviewView.webview.html = getViewHtml(
+        webviewView.webview.cspSource,
+        webviewView.webview.asWebviewUri(
+          vscode.Uri.joinPath(codicons, "codicon.css")
+        )
+      );
     }
   };
 

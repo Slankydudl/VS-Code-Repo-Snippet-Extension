@@ -15,6 +15,9 @@ In the language dropdown, tick one or more available languages, choose
 are shown for every language. If no file is open, the current-file filter shows
 all snippets.
 
+Each snippet shows icons for its first three languages, followed by **+** if it
+has more. A globe marks an unscoped snippet.
+
 Use the **Refresh** icon at the top of the sidebar to update the snippets, or
 the **gear** icon beside it to open the extension's settings.
 

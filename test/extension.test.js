@@ -22,6 +22,7 @@ function setup(t, initialSettings = {}) {
   let openSettingsCalls = 0;
   const disposable = { dispose() {} };
   const vscode = {
+    Uri: { joinPath: (base, ...parts) => [base, ...parts].join("/") },
     workspace: {
       getConfiguration: () => ({ get: (name, fallback) => settings[name] ?? fallback }),
       onDidChangeConfiguration: (handler) => {
@@ -98,6 +99,7 @@ function setup(t, initialSettings = {}) {
   Module._load = originalLoad;
 
   const context = {
+    extensionUri: "extension",
     subscriptions: [],
     globalState: {
       get: (key) => storage.get(key),
@@ -126,6 +128,7 @@ function setup(t, initialSettings = {}) {
     signOut() { signedIn = false; },
     openView() {
       webview = {
+        asWebviewUri: (uri) => uri,
         onDidReceiveMessage: (handler) => { receiveMessage = handler; },
         postMessage: async (message) => posted.push(message)
       };
@@ -252,7 +255,11 @@ test("panel language choices filter scoped and unscoped snippets", async (t) => 
       { name: "Common", scopes: [], unscoped: true, meta: "", detail: "" }
     ]
   } });
-  const names = () => elements.list.children.map((item) => item.children[0].children[0].textContent);
+  const names = () => elements.list.children.map((item) => item.children[0].children[0].children.at(-1).textContent);
+  const icons = () => elements.list.children.map((item) =>
+    item.children[0].children[0].children[0].children.map(
+      (icon) => icon.textContent || icon.className.split(" ")[1]
+    ));
 
   update("python");
   assert.deepEqual(names(), ["Python", "Both", "Common"]);
@@ -276,5 +283,16 @@ test("panel language choices filter scoped and unscoped snippets", async (t) => 
   update(undefined);
   assert.deepEqual(names(), ["Python", "SQL", "Both", "Common"]);
   assert.equal(saved.filter, "current");
+  // A card shows up to three language icons then "+", or a globe when unscoped.
+  window.handlers.message({ data: { snippets: [
+    { name: "Four", scopes: ["python", "sql", "r", "julia"], meta: "", detail: "" },
+    { name: "Three", scopes: ["python", "sql", "r"], meta: "", detail: "" },
+    { name: "Common", scopes: [], unscoped: true, meta: "", detail: "" }
+  ] } });
+  assert.deepEqual(icons(), [
+    ["codicon-python", "codicon-database", "codicon-graph", "+"],
+    ["codicon-python", "codicon-database", "codicon-graph"],
+    ["codicon-globe"]
+  ]);
 });
 
