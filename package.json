@@ -16,10 +16,7 @@
     ],
     "main": "./extension.js",
     "activationEvents": [
-        "onStartupFinished",
-        "onCommand:RepoSnippets.browse",
-        "onCommand:RepoSnippets.refresh",
-        "onView:RepoSnippets.snippetsView"
+        "onStartupFinished"
     ],
     "scripts": {
         "check": "node --check extension.js",
@@ -46,7 +43,8 @@
                 {
                     "id": "RepoSnippets.snippetsView",
                     "name": "Search",
-                    "type": "webview"
+                    "type": "webview",
+                    "icon": "images/activity-bar.svg"
                 }
             ]
         },

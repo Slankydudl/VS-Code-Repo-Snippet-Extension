@@ -143,12 +143,14 @@ function snippetMatchesLanguage(snippet, languageId) {
     return true;
   }
 
-  const scopes = snippet.scope
+  return snippetScopes(snippet).includes(languageId.toLowerCase());
+}
+
+function snippetScopes(snippet) {
+  return snippet.scope
     .split(",")
     .map((scope) => scope.trim().toLowerCase())
     .filter(Boolean);
-
-  return scopes.includes(languageId.toLowerCase());
 }
 
 // Snippet content is untrusted: the webview script only renders it with textContent.
@@ -206,6 +208,7 @@ function getViewHtml() {
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    #languageOptions { max-height: 12em; overflow-y: auto; }
     #filter label {
       display: flex;
       align-items: center;
@@ -218,6 +221,12 @@ function getViewHtml() {
     #filter input {
       margin: 0;
       accent-color: var(--vscode-button-background);
+    }
+    #currentLanguage, #clearLanguages {
+      display: block;
+      padding: 2px 8px 4px;
+      color: var(--vscode-textLink-foreground);
+      background: transparent;
     }
     .search { padding: 6px 12px 2px; }
     input[type="search"] {
@@ -274,8 +283,9 @@ function getViewHtml() {
 <body>
   <details id="filter">
     <summary><span id="filterSummary">Current file language</span></summary>
-    <label><input id="currentFilter" type="radio" name="filter"><span id="currentLabel">Current file language</span></label>
-    <label><input id="allFilter" type="radio" name="filter">All file language types</label>
+    <div id="languageOptions"></div>
+    <button id="currentLanguage">Current file language</button>
+    <button id="clearLanguages">Show all languages</button>
   </details>
   <div class="search">
     <input id="search" type="search" placeholder="Search snippets" aria-label="Search snippets">
@@ -287,9 +297,8 @@ function getViewHtml() {
     const vscode = acquireVsCodeApi();
     const filter = document.getElementById("filter");
     const filterSummary = document.getElementById("filterSummary");
-    const currentFilter = document.getElementById("currentFilter");
-    const currentLabel = document.getElementById("currentLabel");
-    const allFilter = document.getElementById("allFilter");
+    const languageOptions = document.getElementById("languageOptions");
+    const currentLanguage = document.getElementById("currentLanguage");
     const search = document.getElementById("search");
     const message = document.getElementById("message");
     const action = document.getElementById("action");
@@ -297,8 +306,28 @@ function getViewHtml() {
     let state = { message: "Loading snippets…", snippets: [] };
 
     const saved = vscode.getState() || {};
-    (saved.filter === "all" ? allFilter : currentFilter).checked = true;
+    let filterMode = saved.filter === "all" || saved.filter === "selected"
+      ? "selected" : "current";
+    const selected = new Set(saved.languages || []);
     search.value = saved.search || "";
+
+    function renderLanguages() {
+      const available = [...new Set(state.snippets.flatMap((snippet) => snippet.scopes))].sort();
+      languageOptions.replaceChildren(...available.map((language) => {
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = filterMode === "selected" && selected.has(language);
+        box.addEventListener("change", () => {
+          filterMode = "selected";
+          if (box.checked) selected.add(language);
+          else selected.delete(language);
+          onControlChange();
+        });
+        const label = document.createElement("label");
+        label.append(box, " " + language);
+        return label;
+      }));
+    }
 
     function toItem(snippet) {
       const button = document.createElement("button");
@@ -325,15 +354,20 @@ function getViewHtml() {
     }
 
     function render() {
-      currentLabel.textContent =
+      currentLanguage.textContent =
         "Current file language: " + (state.language || "no file open");
-      filterSummary.textContent = allFilter.checked
-        ? "All file language types"
-        : currentLabel.textContent;
+      const available = new Set(state.snippets.flatMap((snippet) => snippet.scopes));
+      const active = filterMode === "current"
+        ? (state.language ? [state.language.toLowerCase()] : [])
+        : [...selected].filter((language) => available.has(language));
+      filterSummary.textContent = filterMode === "current"
+        ? currentLanguage.textContent
+        : "Languages: " + (active.length ? active.join(", ") : "all");
 
       const query = search.value.trim().toLowerCase();
       const visible = state.snippets.filter((snippet) =>
-        (allFilter.checked || snippet.matchesCurrent) &&
+        (!active.length || snippet.unscoped ||
+          snippet.scopes.some((scope) => active.includes(scope))) &&
         [snippet.name, snippet.meta, snippet.detail]
           .join(" ")
           .toLowerCase()
@@ -350,19 +384,34 @@ function getViewHtml() {
 
     function onControlChange() {
       vscode.setState({
-        filter: allFilter.checked ? "all" : "current",
+        filter: filterMode,
+        languages: [...selected],
         search: search.value
       });
       render();
     }
 
-    filter.addEventListener("change", onControlChange);
+    currentLanguage.addEventListener("click", () => {
+      filterMode = "current";
+      selected.clear();
+      renderLanguages();
+      onControlChange();
+      filter.open = false;
+    });
+    document.getElementById("clearLanguages").addEventListener("click", () => {
+      filterMode = "selected";
+      selected.clear();
+      renderLanguages();
+      onControlChange();
+      filter.open = false;
+    });
     search.addEventListener("input", onControlChange);
     action.addEventListener("click", () => {
       vscode.postMessage({ command: state.action });
     });
     window.addEventListener("message", (event) => {
       state = event.data;
+      renderLanguages();
       render();
     });
 
@@ -561,8 +610,8 @@ function activate(context) {
             .filter(Boolean)
             .join(" • "),
           detail: snippet.description || snippet.body.slice(0, 180),
-          matchesCurrent:
-            !language || snippetMatchesLanguage(snippet, language)
+          scopes: snippetScopes(snippet),
+          unscoped: !snippet.scope.trim()
         }))
     };
   }

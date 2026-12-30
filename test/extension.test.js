@@ -3,6 +3,7 @@ const { EventEmitter } = require("node:events");
 const https = require("node:https");
 const Module = require("node:module");
 const test = require("node:test");
+const vm = require("node:vm");
 
 function setup(t, initialSettings = {}) {
   const settings = { ...initialSettings };
@@ -15,6 +16,7 @@ function setup(t, initialSettings = {}) {
   let configurationChanged;
   let viewProvider;
   let receiveMessage;
+  let webview;
   let signedIn = true;
   let authenticationCalls = 0;
   let openSettingsCalls = 0;
@@ -123,15 +125,17 @@ function setup(t, initialSettings = {}) {
     inserted,
     signOut() { signedIn = false; },
     openView() {
+      webview = {
+        onDidReceiveMessage: (handler) => { receiveMessage = handler; },
+        postMessage: async (message) => posted.push(message)
+      };
       viewProvider.resolveWebviewView({
         onDidDispose: () => disposable,
-        webview: {
-          onDidReceiveMessage: (handler) => { receiveMessage = handler; },
-          postMessage: async (message) => posted.push(message)
-        }
+        webview
       });
       receiveMessage({ command: "ready" });
     },
+    get html() { return webview.html; },
     send(message) { receiveMessage(message); },
     changeConfiguration() {
       configurationChanged({ affectsConfiguration: () => true });
@@ -193,14 +197,15 @@ test("the panel lists snippets, inserts on request and hides them after sign-out
 
   app.requests[0].respond(JSON.stringify({
     Query: { prefix: "q", body: "SELECT 1", scope: "sql" },
-    Loop: { prefix: "lp", body: ["for x in y:", "    pass"], scope: "python" }
+    Loop: { prefix: "lp", body: ["for x in y:", "    pass"], scope: "Python, SQL" },
+    Common: { prefix: "c", body: "common" }
   }));
   await flush();
   const listed = app.posted.at(-1);
   assert.equal(listed.language, "python");
   assert.deepEqual(
-    listed.snippets.map((snippet) => [snippet.name, snippet.matchesCurrent]),
-    [["Loop", true], ["Query", false]]
+    listed.snippets.map((snippet) => [snippet.name, snippet.scopes]),
+    [["Common", []], ["Loop", ["python", "sql"]], ["Query", ["sql"]]]
   );
 
   app.send({ command: "insert", name: "Loop" });
@@ -213,5 +218,63 @@ test("the panel lists snippets, inserts on request and hides them after sign-out
   assert.equal(app.inserted.length, 1);
   assert.equal(app.posted.at(-1).action, "signIn");
   assert.deepEqual(app.posted.at(-1).snippets, []);
+});
+
+test("panel language choices filter scoped and unscoped snippets", async (t) => {
+  const app = setup(t);
+  app.openView();
+
+  class Element {
+    constructor() { this.children = []; this.handlers = {}; this.value = ""; }
+    addEventListener(type, handler) { this.handlers[type] = handler; }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    trigger(type) { this.handlers[type](); }
+  }
+  const elements = Object.fromEntries(
+    ["filter", "filterSummary", "languageOptions", "currentLanguage", "clearLanguages",
+      "search", "message", "action", "list"].map((id) => [id, new Element()])
+  );
+  const window = new Element();
+  let saved;
+  const vscode = { getState: () => saved, setState: (value) => { saved = value; }, postMessage() {} };
+  const script = app.html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
+  vm.runInNewContext(script, {
+    document: { getElementById: (id) => elements[id], createElement: () => new Element() },
+    window, acquireVsCodeApi: () => vscode
+  });
+  const update = (language) => window.handlers.message({ data: {
+    language,
+    snippets: [
+      { name: "Python", scopes: ["python"], meta: "", detail: "" },
+      { name: "SQL", scopes: ["sql"], meta: "", detail: "" },
+      { name: "Both", scopes: ["python", "sql"], meta: "", detail: "" },
+      { name: "Common", scopes: [], unscoped: true, meta: "", detail: "" }
+    ]
+  } });
+  const names = () => elements.list.children.map((item) => item.children[0].children[0].textContent);
+
+  update("python");
+  assert.deepEqual(names(), ["Python", "Both", "Common"]);
+  const sql = elements.languageOptions.children[1].children[0];
+  sql.checked = true;
+  sql.trigger("change");
+  assert.deepEqual(names(), ["SQL", "Both", "Common"]);
+  const python = elements.languageOptions.children[0].children[0];
+  python.checked = true;
+  python.trigger("change");
+  assert.deepEqual(names(), ["Python", "SQL", "Both", "Common"]);
+  elements.filter.open = true;
+  elements.clearLanguages.trigger("click");
+  assert.equal(elements.filter.open, false);
+  assert.deepEqual(names(), ["Python", "SQL", "Both", "Common"]);
+  elements.currentLanguage.trigger("click");
+  update("sql");
+  assert.deepEqual(names(), ["SQL", "Both", "Common"]);
+  update("javascript");
+  assert.deepEqual(names(), ["Common"]);
+  update(undefined);
+  assert.deepEqual(names(), ["Python", "SQL", "Both", "Common"]);
+  assert.equal(saved.filter, "current");
 });
 
