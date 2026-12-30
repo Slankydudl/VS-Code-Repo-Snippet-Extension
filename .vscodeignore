@@ -1,6 +1,7 @@
 .vscode/**
 .github/**
 test/**
+scripts/**
 .gitignore
 package-lock.json
 node_modules/@vscode/codicons/**

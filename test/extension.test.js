@@ -210,6 +210,10 @@ test("the panel lists snippets, inserts on request and hides them after sign-out
     listed.snippets.map((snippet) => [snippet.name, snippet.scopes]),
     [["Common", []], ["Loop", ["python", "sql"]], ["Query", ["sql"]]]
   );
+  assert.deepEqual(
+    listed.snippets.map((snippet) => snippet.icons),
+    [[], ["_python", "_db"], ["_db"]]
+  );
 
   app.send({ command: "insert", name: "Loop" });
   await flush();
@@ -249,10 +253,10 @@ test("panel language choices filter scoped and unscoped snippets", async (t) => 
   const update = (language) => window.handlers.message({ data: {
     language,
     snippets: [
-      { name: "Python", scopes: ["python"], meta: "", detail: "" },
-      { name: "SQL", scopes: ["sql"], meta: "", detail: "" },
-      { name: "Both", scopes: ["python", "sql"], meta: "", detail: "" },
-      { name: "Common", scopes: [], unscoped: true, meta: "", detail: "" }
+      { name: "Python", scopes: ["python"], icons: [], meta: "", detail: "" },
+      { name: "SQL", scopes: ["sql"], icons: [], meta: "", detail: "" },
+      { name: "Both", scopes: ["python", "sql"], icons: [], meta: "", detail: "" },
+      { name: "Common", scopes: [], icons: [], unscoped: true, meta: "", detail: "" }
     ]
   } });
   const names = () => elements.list.children.map((item) => item.children[0].children[0].children.at(-1).textContent);
@@ -285,13 +289,13 @@ test("panel language choices filter scoped and unscoped snippets", async (t) => 
   assert.equal(saved.filter, "current");
   // A card shows up to three language icons then "+", or a globe when unscoped.
   window.handlers.message({ data: { snippets: [
-    { name: "Four", scopes: ["python", "sql", "r", "julia"], meta: "", detail: "" },
-    { name: "Three", scopes: ["python", "sql", "r"], meta: "", detail: "" },
-    { name: "Common", scopes: [], unscoped: true, meta: "", detail: "" }
+    { name: "Four", scopes: ["python", "sql", "r", "julia"], icons: ["_python", "_db", "_R"], meta: "", detail: "" },
+    { name: "Three", scopes: ["python", "sql", "r"], icons: ["_python", "_db", "_R"], meta: "", detail: "" },
+    { name: "Common", scopes: [], icons: [], unscoped: true, meta: "", detail: "" }
   ] } });
   assert.deepEqual(icons(), [
-    ["codicon-python", "codicon-database", "codicon-graph", "+"],
-    ["codicon-python", "codicon-database", "codicon-graph"],
+    ["seti-_python", "seti-_db", "seti-_R", "+"],
+    ["seti-_python", "seti-_db", "seti-_R"],
     ["codicon-globe"]
   ]);
 });

@@ -1,6 +1,7 @@
 const vscode = require("vscode");
 const https = require("node:https");
 const { randomBytes } = require("node:crypto");
+const { languageIcon, iconStyles } = require("./seti");
 const { parse, printParseErrorCode } = require("jsonc-parser");
 
 const SCOPES = ["repo"];
@@ -154,7 +155,7 @@ function snippetScopes(snippet) {
 }
 
 // Snippet content is untrusted: the webview script only renders it with textContent.
-function getViewHtml(cspSource, codiconsUri) {
+function getViewHtml(cspSource, codiconsUri, setiFontUri) {
   const nonce = randomBytes(16).toString("base64");
 
   return `<!DOCTYPE html>
@@ -165,6 +166,7 @@ function getViewHtml(cspSource, codiconsUri) {
     content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; font-src ${cspSource}; script-src 'nonce-${nonce}';">
   <link rel="stylesheet" href="${codiconsUri}">
   <style nonce="${nonce}">
+    ${iconStyles(setiFontUri)}
     body { margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     input, button {
@@ -279,12 +281,6 @@ function getViewHtml(cspSource, codiconsUri) {
       color: var(--vscode-descriptionForeground);
       line-height: 18px;
     }
-    .blue { color: var(--vscode-charts-blue); }
-    .green { color: var(--vscode-charts-green); }
-    .orange { color: var(--vscode-charts-orange); }
-    .purple { color: var(--vscode-charts-purple); }
-    .red { color: var(--vscode-charts-red); }
-    .yellow { color: var(--vscode-charts-yellow); }
   </style>
 </head>
 <body>
@@ -321,47 +317,18 @@ function getViewHtml(cspSource, codiconsUri) {
     const selected = new Set(saved.languages || []);
     search.value = saved.search || "";
 
-    // The same codicon and colour for each language as the Repo Search tree.
-    const fileIcons = {
-      css: ["symbol-color", "blue"],
-      csv: ["table", "green"],
-      html: ["code", "orange"],
-      ini: ["gear", "purple"],
-      javascript: ["file-code", "yellow"],
-      json: ["json", "yellow"],
-      jsonc: ["json", "yellow"],
-      julia: ["file-code", "purple"],
-      markdown: ["markdown", "blue"],
-      plaintext: ["file", ""],
-      powershell: ["terminal-powershell", "blue"],
-      properties: ["gear", "purple"],
-      python: ["python", "blue"],
-      r: ["graph", "blue"],
-      sas: ["graph", "orange"],
-      scss: ["symbol-color", "purple"],
-      shellscript: ["terminal", "green"],
-      sql: ["database", "red"],
-      toml: ["gear", "purple"],
-      typescript: ["file-code", "blue"],
-      xml: ["code", "orange"],
-      yaml: ["gear", "purple"]
-    };
-
-    function codicon(name, color) {
+    function iconElement(classes) {
       const icon = document.createElement("span");
-      icon.className = "codicon codicon-" + name + " " + color;
+      icon.className = classes;
       icon.ariaHidden = "true";
       return icon;
     }
 
     // Icons for the first three languages, then "+"; a globe means unscoped.
     function snippetIcons(snippet) {
-      if (!snippet.scopes.length) return [codicon("globe", "")];
+      if (!snippet.scopes.length) return [iconElement("codicon codicon-globe")];
 
-      // Scopes come from the repository, so ignore inherited names such as "constructor".
-      const icons = snippet.scopes.slice(0, 3).map((language) => codicon(
-        ...(Object.hasOwn(fileIcons, language) ? fileIcons[language] : ["file-code", ""])
-      ));
+      const icons = snippet.icons.map((id) => iconElement("seti seti-" + id));
       if (snippet.scopes.length > 3) {
         const more = document.createElement("span");
         more.className = "more";
@@ -679,6 +646,7 @@ function activate(context) {
             .join(" • "),
           detail: snippet.description || snippet.body.slice(0, 180),
           scopes: snippetScopes(snippet),
+          icons: snippetScopes(snippet).slice(0, 3).map(languageIcon),
           unscoped: !snippet.scope.trim()
         }))
     };
@@ -770,9 +738,10 @@ function activate(context) {
         context.extensionUri,
         "node_modules", "@vscode", "codicons", "dist"
       );
+      const seti = vscode.Uri.joinPath(context.extensionUri, "media", "seti");
       webviewView.webview.options = {
         enableScripts: true,
-        localResourceRoots: [codicons]
+        localResourceRoots: [codicons, seti]
       };
       webviewView.webview.onDidReceiveMessage(
         (message) => void reportErrors(() => onViewMessage(message))
@@ -784,6 +753,9 @@ function activate(context) {
         webviewView.webview.cspSource,
         webviewView.webview.asWebviewUri(
           vscode.Uri.joinPath(codicons, "codicon.css")
+        ),
+        webviewView.webview.asWebviewUri(
+          vscode.Uri.joinPath(seti, "seti.woff")
         )
       );
     }

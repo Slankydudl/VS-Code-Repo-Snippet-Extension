@@ -1,0 +1,2 @@
+VS Code 1.151.1
+https://github.com/microsoft/vscode/tree/1.151.1/extensions/theme-seti

@@ -16,7 +16,8 @@ are shown for every language. If no file is open, the current-file filter shows
 all snippets.
 
 Each snippet shows icons for its first three languages, followed by **+** if it
-has more. A globe marks an unscoped snippet.
+has more. A globe marks an unscoped snippet. Language icons are from Seti, VS
+Code's default file icon theme. See [Credits](#credits).
 
 Use the **Refresh** icon at the top of the sidebar to update the snippets, or
 the **gear** icon beside it to open the extension's settings.
@@ -45,3 +46,17 @@ Repository access is required.
 any change merged into main that affects either the package.json or extension.js will
 automatically trigger a github action that will build and release the new version to
 note: make sure to increase the version number in package.json or the release will fail.
+Nothing is published if `npm test` fails.
+
+To update the language icons to those of another VS Code release, run
+`npm run update-seti -- <version>` (for example `1.151.1`), then `npm test`.
+`media/seti/VERSION.txt` records the release in use.
+
+## Credits
+
+- Language icons: [Seti UI](https://github.com/jesseweed/seti-ui) by Jesse Weed,
+  as packaged with VS Code. MIT License; see the
+  [notices](media/seti/ThirdPartyNotices.txt).
+- Interface icons: [Codicons](https://github.com/microsoft/vscode-codicons) by
+  Microsoft, used unmodified under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
